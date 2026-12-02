@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="/css/style.css">
+    <title>Agendamentos - Oficina Mecânica</title>
+</head>
+<body class="pagina-interna">
+   <td><%= new Date(dado.data_agendamento).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) %></td>
+
+    <main class="container">
+        <div class="cabecalho-lista">
+            <h2>Lista de Agendamentos</h2>
+            <a href="/agendamento/criar" class="btn-novo">+ Novo Agendamento</a>
+        </div>
+
+        <form action="/agendamento/lista" method="GET" class="form-busca">
+            <input 
+                type="text" 
+                name="busca" 
+                placeholder="Buscar por serviço, placa ou cliente..." 
+                value="<%= busca %>"
+            >
+            <button type="submit">Buscar</button>
+            <% if (busca) { %>
+                <a href="/agendamento/lista" class="btn-limpar">Limpar</a>
+            <% } %>
+        </form>
+
+        <table class="tabela">
+            <thead>
+                <tr>
+                    <th>Data e Hora</th>
+                    <th>Serviço</th>
+                    <th>Veículo</th>
+                    <th>Cliente</th>
+                    <th>Ações</th>
+                </tr>
+            </thead>
+            <tbody>
+                <% if (dados.length === 0) { %>
+                    <tr>
+                        <td colspan="5" style="text-align: center;">Nenhum agendamento encontrado.</td>
+                    </tr>
+                <% } else { %>
+                    <% for (let dado of dados) { %>
+                        <tr>
+                            <td><%= new Date(dado.data_agendamento).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) %></td>
+                            <td><%= dado.servico %></td>
+                            <td><%= dado.placa %> - <%= dado.marca %> <%= dado.modelo %></td>
+                            <td><%= dado.nome_cliente %></td>
+                            <td class="acoes">
+                                <a href="/agendamento/editar/<%= dado.id_agendamento %>" class="btn-editar">Editar</a>
+                                <a href="/agendamento/apagar/<%= dado.id_agendamento %>" class="btn-apagar">Apagar</a>
+                            </td>
+                        </tr>
+                    <% } %>
+                <% } %>
+            </tbody>
+        </table>
+    </main>
+
+    <%- include('../partials/rodape') %>
+</body>
+</html>

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="/css/style.css">
+    <title>Editar Veículo - Oficina Mecânica</title>
+</head>
+<body class="pagina-interna">
+    <%- include('../partials/topo', { paginaAtiva: 'veiculos' }) %>
+
+    <main class="container">
+        <div class="cabecalho-lista">
+            <h2>Editar Veículo</h2>
+            <a href="/veiculo/lista" class="btn-limpar">Voltar</a>
+        </div>
+
+        <div class="form-card">
+            <form action="/veiculo/editar" method="POST">
+                <input type="hidden" name="id" value="<%= dado.id_veiculo %>">
+
+                <label for="id_cliente">Cliente (Proprietário):</label>
+                <select id="id_cliente" name="id_cliente" required>
+                    <% for (let cliente of clientes) { %>
+                        <option value="<%= cliente.id_cliente %>" <%= cliente.id_cliente === dado.id_cliente ? 'selected' : '' %>>
+                            <%= cliente.nome %> (<%= cliente.cpf %>)
+                        </option>
+                    <% } %>
+                </select>
+
+                <label for="placa">Placa:</label>
+                <input type="text" id="placa" name="placa" maxlength="10" required value="<%= dado.placa %>">
+
+                <label for="marca">Marca:</label>
+                <input type="text" id="marca" name="marca" maxlength="50" required value="<%= dado.marca %>">
+
+                <label for="modelo">Modelo:</label>
+                <input type="text" id="modelo" name="modelo" maxlength="50" required value="<%= dado.modelo %>">
+
+                <label for="ano">Ano:</label>
+                <input type="number" id="ano" name="ano" min="1901" max="2155" required value="<%= dado.ano %>">
+
+                <button type="submit">Salvar Alterações</button>
+            </form>
+        </div>
+    </main>
+
+    <%- include('../partials/rodape') %>
+</body>
+</html>

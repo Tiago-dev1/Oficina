@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="/css/style.css">
+    <title>Veículos - Oficina Mecânica</title>
+</head>
+<body class="pagina-interna">
+    <%- include('../partials/topo', { paginaAtiva: 'veiculos' }) %>
+
+    <main class="container">
+        <div class="cabecalho-lista">
+            <h2>Lista de Veículos</h2>
+            <a href="/veiculo/criar" class="btn-novo">+ Novo Veículo</a>
+        </div>
+
+        <form action="/veiculo/lista" method="GET" class="form-busca">
+            <input 
+                type="text" 
+                name="busca" 
+                placeholder="Buscar por placa, marca, modelo ou cliente..." 
+                value="<%= busca %>"
+            >
+            <button type="submit">Buscar</button>
+            <% if (busca) { %>
+                <a href="/veiculo/lista" class="btn-limpar">Limpar</a>
+            <% } %>
+        </form>
+
+        <table class="tabela">
+            <thead>
+                <tr>
+                    <th>Placa</th>
+                    <th>Marca</th>
+                    <th>Modelo</th>
+                    <th>Ano</th>
+                    <th>Cliente</th>
+                    <th>Ações</th>
+                </tr>
+            </thead>
+            <tbody>
+                <% if (dados.length === 0) { %>
+                    <tr>
+                        <td colspan="6" style="text-align: center;">Nenhum veículo encontrado.</td>
+                    </tr>
+                <% } else { %>
+                    <% for (let dado of dados) { %>
+                        <tr>
+                            <td><%= dado.placa %></td>
+                            <td><%= dado.marca %></td>
+                            <td><%= dado.modelo %></td>
+                            <td><%= dado.ano %></td>
+                            <td><%= dado.nome_cliente %></td>
+                            <td class="acoes">
+                                <a href="/veiculo/editar/<%= dado.id_veiculo %>" class="btn-editar">Editar</a>
+                                <a href="/veiculo/apagar/<%= dado.id_veiculo %>" class="btn-apagar">Apagar</a>
+                            </td>
+                        </tr>
+                    <% } %>
+                <% } %>
+            </tbody>
+        </table>
+    </main>
+
+    <%- include('../partials/rodape') %>
+</body>
+</html>

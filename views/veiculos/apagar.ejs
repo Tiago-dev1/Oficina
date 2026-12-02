@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="/css/style.css">
+    <title>Excluir Veículo - Oficina Mecânica</title>
+</head>
+<body class="pagina-interna">
+    <%- include('../partials/topo', { paginaAtiva: 'veiculos' }) %>
+
+    <main class="container">
+        <div class="cabecalho-lista">
+            <h2>Excluir Veículo</h2>
+            <a href="/veiculo/lista" class="btn-limpar">Voltar</a>
+        </div>
+
+        <div class="form-card">
+            <p>Tem certeza que deseja excluir o veículo abaixo?</p>
+            <p><strong>Placa:</strong> <%= dado.placa %></p>
+            <p><strong>Veículo:</strong> <%= dado.marca %> <%= dado.modelo %> (<%= dado.ano %>)</p>
+
+            <form action="/veiculo/apagar" method="POST" class="acoes-exclusao">
+                <input type="hidden" name="id" value="<%= dado.id_veiculo %>">
+                <button type="submit" class="btn-confirmar-exclusao">Confirmar Exclusão</button>
+                <a href="/veiculo/lista" class="btn-limpar">Cancelar</a>
+            </form>
+        </div>
+    </main>
+
+    <%- include('../partials/rodape') %>
+</body>
+</html>
