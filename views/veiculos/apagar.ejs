@@ -17,8 +17,10 @@
 
         <div class="form-card">
             <p>Tem certeza que deseja excluir o veículo abaixo?</p>
+            <p><strong>Modelo:</strong> <%= dado.modelo %></p>
+            <p><strong>Ano:</strong> <%= dado.ano %></p>
             <p><strong>Placa:</strong> <%= dado.placa %></p>
-            <p><strong>Veículo:</strong> <%= dado.marca %> <%= dado.modelo %> (<%= dado.ano %>)</p>
+            <p><strong>Cliente:</strong> <%= dado.cliente_nome || 'Não vinculado' %></p>
 
             <form action="/veiculo/apagar" method="POST" class="acoes-exclusao">
                 <input type="hidden" name="id" value="<%= dado.id_veiculo %>">
@@ -27,7 +29,6 @@
             </form>
         </div>
     </main>
-
     <%- include('../partials/rodape') %>
 </body>
 </html>

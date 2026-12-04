@@ -46,12 +46,26 @@ function criptografarCPF(cpf) {
   return iv.toString('hex') + ':' + encrypted;
 }
 function descriptografarCPF(encryptedCPF) {
-  const [ivHex, encrypted] = encryptedCPF.split(':');
-  const iv = Buffer.from(ivHex, 'hex');
-  const decipher = crypto.createDecipheriv(ALGORITHM, CHAVE, iv);
-  let decrypted = decipher.update(encrypted, 'hex', 'utf8');
-  decrypted += decipher.final('utf8');
-  return decrypted;
+  if (!encryptedCPF || !encryptedCPF.includes(':')) {
+    return encryptedCPF;
+  }
+
+  try {
+    const [ivHex, encrypted] = encryptedCPF.split(':');
+    const iv = Buffer.from(ivHex, 'hex');
+
+    if (iv.length !== 16 || !encrypted) {
+      return encryptedCPF;
+    }
+
+    const decipher = crypto.createDecipheriv(ALGORITHM, CHAVE, iv);
+    let decrypted = decipher.update(encrypted, 'hex', 'utf8');
+    decrypted += decipher.final('utf8');
+    return decrypted;
+  } catch (err) {
+    console.warn('CPF fora do padrão criptografado:', encryptedCPF);
+    return encryptedCPF;
+  }
 }
 // 5. Middleware para verificar se o usuário está logado
 function verificarLogin(req, res, next) {
@@ -132,10 +146,15 @@ APP.get('/cliente/criar', verificarLogin, (req, res) => {
     res.render('clientes/criar.ejs', {usuario: req.session.usuario});
 });
 APP.post('/cliente/criar', verificarLogin, async (req, res) => {
-    const { nome,cpf, telefone, email} = req.body;
-    const cpfCriptografado = criptografarCPF(cpf);
+    const { nome, cpf, telefone, email } = req.body;
+
+    if (!nome?.trim() || !cpf?.trim() || !telefone?.trim() || !email?.trim()) {
+        return res.status(400).send('Todos os campos do cliente são obrigatórios.');
+    }
+
+    const cpfCriptografado = criptografarCPF(cpf.trim());
     const cmd = 'INSERT INTO CLIENTE (NOME, CPF, TELEFONE, EMAIL) VALUES (?, ?, ?, ?)';
-    await conn.query(cmd, [nome, cpfCriptografado, telefone, email]);
+    await conn.query(cmd, [nome.trim(), cpfCriptografado, telefone.trim(), email.trim()]);
     res.redirect('/cliente/lista');
 });
 
@@ -152,13 +171,17 @@ APP.get('/cliente/editar/:id', verificarLogin, async (req, res) => {
 
 APP.post('/cliente/editar', verificarLogin, async (req, res) => {
     const { id, nome, cpf, telefone, email } = req.body;
-    const cpfCriptografado = criptografarCPF(cpf);
+
+    if (!nome?.trim() || !cpf?.trim() || !telefone?.trim() || !email?.trim()) {
+        return res.status(400).send('Todos os campos do cliente são obrigatórios.');
+    }
+
+    const cpfCriptografado = criptografarCPF(cpf.trim());
     const cmd = 'UPDATE cliente SET nome = ?, cpf = ?, telefone = ?, email = ? WHERE id_cliente = ?';
-    await conn.query(cmd, [nome, cpfCriptografado, telefone, email, id]);
+    await conn.query(cmd, [nome.trim(), cpfCriptografado, telefone.trim(), email.trim(), id]);
 
     res.redirect('/cliente/lista');
 });
-
 APP.get('/cliente/apagar/:id', verificarLogin, async (req, res) => {
     const id = req.params.id;
     const [rows] = await conn.query('SELECT * FROM cliente WHERE id_cliente = ?', [id]);
@@ -169,168 +192,332 @@ APP.get('/cliente/apagar/:id', verificarLogin, async (req, res) => {
 
     res.render('clientes/apagar.ejs', { dado: rows[0], usuario: req.session.usuario });
 });
-
 APP.post('/cliente/apagar', verificarLogin, async (req, res) => {
-    const { id } = req.body;
-    await conn.query('DELETE FROM cliente WHERE id_cliente = ?', [id]);
-
-    res.redirect('/cliente/lista');
+    try {
+        const { id } = req.body;
+        await conn.query('DELETE FROM cliente WHERE id_cliente = ?', [id]);
+        res.redirect('/cliente/lista');
+    } catch (err) {
+        console.error('ERRO AO APAGAR CLIENTE:', err);
+        if (err.errno === 1451) {
+            return res.status(400).send('Não é possível excluir este cliente porque existem veículos vinculados a ele. Apague os veículos primeiro.');
+        }
+        res.status(500).send('Erro ao apagar cliente.');
+    }
 });
 
 //=======================================
-// ROTAS DE VEÍCULOS
+//ROTAS DE VEÍCULOS E AGENDAMENTOS
 //=======================================
 APP.get('/veiculo/lista', verificarLogin, async (req, res) => {
-    const busca = req.query.busca || '';
-    const cmd = busca
-        ? `SELECT v.*, c.nome AS nome_cliente
-           FROM veiculo v
-           INNER JOIN cliente c ON v.id_cliente = c.id_cliente
-           WHERE v.placa LIKE ? OR v.marca LIKE ? OR v.modelo LIKE ? OR c.nome LIKE ?`
-        : `SELECT v.*, c.nome AS nome_cliente
-           FROM veiculo v
-           INNER JOIN cliente c ON v.id_cliente = c.id_cliente`;
-    const params = busca ? [`%${busca}%`, `%${busca}%`, `%${busca}%`, `%${busca}%`] : [];
-    const [dados] = await conn.query(cmd, params);
+    try {
+        const cmd = `
+            SELECT 
+                veiculos.id_veiculo,
+                veiculos.marca,
+                veiculos.modelo,
+                veiculos.ano,
+                veiculos.cor,
+                veiculos.placa,
+                cliente.nome AS cliente_nome
+            FROM veiculos
+            LEFT JOIN cliente ON veiculos.id_cliente = cliente.id_cliente
+        `;
+        const [veiculos] = await conn.query(cmd);
 
-    res.render('veiculos/listar.ejs', { dados, busca, usuario: req.session.usuario });
+        res.render('veiculos/listar.ejs', {
+            veiculos,
+            usuario: req.session.usuario
+        });
+    } catch (err) {
+        console.error('ERRO AO LISTAR VEÍCULOS:', err);
+        res.status(500).send('Erro ao carregar a lista de veículos.');
+    }
 });
 
 APP.get('/veiculo/criar', verificarLogin, async (req, res) => {
-    const [clientes] = await conn.query('SELECT * FROM cliente ORDER BY nome');
-    clientes.forEach(c => {
-        c.cpf = descriptografarCPF(c.cpf);
-    });
-    res.render('veiculos/criar.ejs', { clientes, usuario: req.session.usuario });
+    try {
+        const [clientes] = await conn.query('SELECT id_cliente, nome FROM cliente ORDER BY nome');
+        res.render('veiculos/criar.ejs', {
+            clientes,
+            usuario: req.session.usuario
+        });
+    } catch (err) {
+        console.error('ERRO AO ABRIR FORMULÁRIO DE VEÍCULO:', err);
+        res.redirect('/veiculo/lista');
+    }
 });
 
 APP.post('/veiculo/criar', verificarLogin, async (req, res) => {
-    const { id_cliente, placa, marca, modelo, ano } = req.body;
-    const cmd = 'INSERT INTO veiculo (id_cliente, placa, marca, modelo, ano) VALUES (?, ?, ?, ?, ?)';
-    await conn.query(cmd, [id_cliente, placa, marca, modelo, ano]);
-    res.redirect('/veiculo/lista');
+    try {
+        const { marca, modelo, ano, cor, placa, id_cliente } = req.body;
+
+        if (!marca?.trim() || !modelo?.trim() || !ano || !cor?.trim() || !placa?.trim() || !id_cliente) {
+            return res.status(400).send('Todos os campos do veículo são obrigatórios.');
+        }
+
+        const placaFormatada = placa.replace('-', '').trim().toUpperCase();
+        const cmd = 'INSERT INTO veiculos (placa, marca, modelo, ano, cor, id_cliente) VALUES (?, ?, ?, ?, ?, ?)';
+        await conn.query(cmd, [placaFormatada, marca.trim(), modelo.trim(), ano, cor.trim(), id_cliente]);
+        res.redirect('/veiculo/lista');
+    } catch (err) {
+        console.error('ERRO AO CADASTRAR VEÍCULO:', err);
+        res.status(500).send('Erro ao cadastrar veículo.');
+    }
 });
 
 APP.get('/veiculo/editar/:id', verificarLogin, async (req, res) => {
-    const id = req.params.id;
-    const [rows] = await conn.query('SELECT * FROM veiculo WHERE id_veiculo = ?', [id]);
-    if (rows.length === 0) {
-        return res.redirect('/veiculo/lista');
+    try {
+        const id = req.params.id;
+        const [rows] = await conn.query('SELECT * FROM veiculos WHERE id_veiculo = ?', [id]);
+
+        if (rows.length === 0) {
+            return res.redirect('/veiculo/lista');
+        }
+
+        const [clientes] = await conn.query('SELECT id_cliente, nome FROM cliente ORDER BY nome');
+
+        res.render('veiculos/editar.ejs', {
+            dado: rows[0],
+            clientes,
+            usuario: req.session.usuario
+        });
+    } catch (err) {
+        console.error('ERRO AO CARREGAR EDIÇÃO DE VEÍCULO:', err);
+        res.redirect('/veiculo/lista');
     }
-
-    const [clientes] = await conn.query('SELECT * FROM cliente ORDER BY nome');
-    clientes.forEach(c => {
-        c.cpf = descriptografarCPF(c.cpf);
-    });
-
-    res.render('veiculos/editar.ejs', { dado: rows[0], clientes, usuario: req.session.usuario });
 });
 
 APP.post('/veiculo/editar', verificarLogin, async (req, res) => {
-    const { id, id_cliente, placa, marca, modelo, ano } = req.body;
-    const cmd = 'UPDATE veiculo SET id_cliente = ?, placa = ?, marca = ?, modelo = ?, ano = ? WHERE id_veiculo = ?';
-    await conn.query(cmd, [id_cliente, placa, marca, modelo, ano, id]);
-    res.redirect('/veiculo/lista');
+    try {
+        const { id, marca, modelo, ano, cor, placa, id_cliente } = req.body;
+
+        if (!marca?.trim() || !modelo?.trim() || !ano || !cor?.trim() || !placa?.trim() || !id_cliente) {
+            return res.status(400).send('Todos os campos do veículo são obrigatórios.');
+        }
+
+        const placaFormatada = placa.replace('-', '').trim().toUpperCase();
+        const cmd = 'UPDATE veiculos SET placa = ?, marca = ?, modelo = ?, ano = ?, cor = ?, id_cliente = ? WHERE id_veiculo = ?';
+        await conn.query(cmd, [placaFormatada, marca.trim(), modelo.trim(), ano, cor.trim(), id_cliente, id]);
+        res.redirect('/veiculo/lista');
+    } catch (err) {
+        console.error('ERRO AO ATUALIZAR VEÍCULO:', err);
+        res.status(500).send('Erro ao atualizar veículo.');
+    }
 });
 
 APP.get('/veiculo/apagar/:id', verificarLogin, async (req, res) => {
-    const id = req.params.id;
-    const [rows] = await conn.query('SELECT * FROM veiculo WHERE id_veiculo = ?', [id]);
-    if (rows.length === 0) {
-        return res.redirect('/veiculo/lista');
+    try {
+        const id = req.params.id;
+        const cmd = `
+            SELECT veiculos.*, cliente.nome AS cliente_nome
+            FROM veiculos
+            LEFT JOIN cliente ON veiculos.id_cliente = cliente.id_cliente
+            WHERE veiculos.id_veiculo = ?
+        `;
+        const [rows] = await conn.query(cmd, [id]);
+
+        if (rows.length === 0) {
+            return res.redirect('/veiculo/lista');
+        }
+
+        res.render('veiculos/apagar.ejs', {
+            dado: rows[0],
+            usuario: req.session.usuario
+        });
+    } catch (err) {
+        console.error('ERRO AO CARREGAR EXCLUSÃO DE VEÍCULO:', err);
+        res.redirect('/veiculo/lista');
     }
-    res.render('veiculos/apagar.ejs', { dado: rows[0], usuario: req.session.usuario });
 });
 
 APP.post('/veiculo/apagar', verificarLogin, async (req, res) => {
-    const { id } = req.body;
-    await conn.query('DELETE FROM veiculo WHERE id_veiculo = ?', [id]);
-    res.redirect('/veiculo/lista');
+    try {
+        const { id } = req.body;
+        await conn.query('DELETE FROM veiculos WHERE id_veiculo = ?', [id]);
+        res.redirect('/veiculo/lista');
+    } catch (err) {
+        console.error('ERRO AO APAGAR VEÍCULO:', err);
+        res.status(500).send('Erro ao apagar veículo.');
+    }
 });
 
-//=======================================
-// ROTAS DE AGENDAMENTOS
-//=======================================
+// LISTAR AGENDAMENTOS
 APP.get('/agendamento/lista', verificarLogin, async (req, res) => {
-    const busca = req.query.busca || '';
-    const cmd = busca
-        ? `SELECT a.*, v.placa, v.marca, v.modelo, c.nome AS nome_cliente
-           FROM agendamento a
-           INNER JOIN veiculo v ON a.id_veiculo = v.id_veiculo
-           INNER JOIN cliente c ON v.id_cliente = c.id_cliente
-           WHERE a.servico LIKE ? OR v.placa LIKE ? OR c.nome LIKE ?
-           ORDER BY a.data_agendamento DESC`
-        : `SELECT a.*, v.placa, v.marca, v.modelo, c.nome AS nome_cliente
-           FROM agendamento a
-           INNER JOIN veiculo v ON a.id_veiculo = v.id_veiculo
-           INNER JOIN cliente c ON v.id_cliente = c.id_cliente
-           ORDER BY a.data_agendamento DESC`;
-    const params = busca ? [`%${busca}%`, `%${busca}%`, `%${busca}%`] : [];
-    const [dados] = await conn.query(cmd, params);
+    try {
+        const cmd = `
+            SELECT 
+                agendamento.id_agendamento,
+                DATE_FORMAT(agendamento.data_agendamento, '%d/%m/%Y') AS data,
+                DATE_FORMAT(agendamento.data_agendamento, '%H:%i') AS hora,
+                agendamento.servico,
+                veiculos.modelo AS veiculo_modelo,
+                veiculos.placa AS veiculo_placa,
+                cliente.nome AS cliente_nome
+            FROM agendamento
+            LEFT JOIN veiculos ON agendamento.id_veiculo = veiculos.id_veiculo
+            LEFT JOIN cliente ON veiculos.id_cliente = cliente.id_cliente
+            ORDER BY agendamento.data_agendamento ASC
+        `;
+        const [agendamentos] = await conn.query(cmd);
 
-    res.render('agendamentos/lista.ejs', { dados, busca, usuario: req.session.usuario });
+        res.render('agendamentos/lista.ejs', {
+            agendamentos,
+            usuario: req.session.usuario
+        });
+    } catch (err) {
+        console.error('ERRO AO LISTAR AGENDAMENTOS:', err);
+        res.status(500).send('Erro ao carregar a lista de agendamentos.');
+    }
 });
 
+// CRIAR AGENDAMENTO
 APP.get('/agendamento/criar', verificarLogin, async (req, res) => {
-    const [veiculos] = await conn.query(
-        `SELECT v.*, c.nome AS nome_cliente
-         FROM veiculo v
-         INNER JOIN cliente c ON v.id_cliente = c.id_cliente
-         ORDER BY v.placa`
-    );
-    res.render('agendamentos/criar.ejs', { veiculos, usuario: req.session.usuario });
+    try {
+        const cmd = `
+            SELECT 
+                veiculos.id_veiculo,
+                veiculos.modelo,
+                veiculos.placa,
+                cliente.nome AS cliente_nome
+            FROM veiculos
+            LEFT JOIN cliente ON veiculos.id_cliente = cliente.id_cliente
+            ORDER BY cliente.nome ASC, veiculos.modelo ASC
+        `;
+        const [veiculos] = await conn.query(cmd);
+
+        res.render('agendamentos/criar.ejs', {
+            veiculos,
+            usuario: req.session.usuario
+        });
+    } catch (err) {
+        console.error('ERRO AO ABRIR FORMULÁRIO DE AGENDAMENTO:', err);
+        res.redirect('/agendamento/lista');
+    }
 });
 
 APP.post('/agendamento/criar', verificarLogin, async (req, res) => {
-    const { id_veiculo, data_agendamento, servico } = req.body;
-    const cmd = 'INSERT INTO agendamento (id_veiculo, data_agendamento, servico) VALUES (?, ?, ?)';
-    await conn.query(cmd, [id_veiculo, data_agendamento, servico]);
-    res.redirect('/agendamento/lista');
+    try {
+        const { data, hora, id_veiculo, servico } = req.body;
+
+        if (!data || !hora || !id_veiculo || !servico?.trim()) {
+            return res.status(400).send('Todos os campos do agendamento são obrigatórios.');
+        }
+
+        const data_agendamento = `${data} ${hora}`;
+        const cmd = 'INSERT INTO agendamento (id_veiculo, data_agendamento, servico) VALUES (?, ?, ?)';
+        await conn.query(cmd, [id_veiculo, data_agendamento, servico.trim()]);
+        res.redirect('/agendamento/lista');
+    } catch (err) {
+        console.error('ERRO AO CADASTRAR AGENDAMENTO:', err);
+        res.status(500).send('Erro ao cadastrar agendamento.');
+    }
 });
 
+// EDITAR AGENDAMENTO
 APP.get('/agendamento/editar/:id', verificarLogin, async (req, res) => {
-    const id = req.params.id;
-    const [rows] = await conn.query('SELECT * FROM agendamento WHERE id_agendamento = ?', [id]);
-    if (rows.length === 0) {
-        return res.redirect('/agendamento/lista');
+    try {
+        const id = req.params.id;
+        const cmd = `
+            SELECT 
+                id_agendamento,
+                id_veiculo,
+                DATE_FORMAT(data_agendamento, '%Y-%m-%d') AS data,
+                DATE_FORMAT(data_agendamento, '%H:%i') AS hora,
+                servico
+            FROM agendamento
+            WHERE id_agendamento = ?
+        `;
+        const [rows] = await conn.query(cmd, [id]);
+
+        if (rows.length === 0) {
+            return res.redirect('/agendamento/lista');
+        }
+
+        const cmdVeiculos = `
+            SELECT 
+                veiculos.id_veiculo,
+                veiculos.modelo,
+                veiculos.placa,
+                cliente.nome AS cliente_nome
+            FROM veiculos
+            LEFT JOIN cliente ON veiculos.id_cliente = cliente.id_cliente
+            ORDER BY cliente.nome ASC, veiculos.modelo ASC
+        `;
+        const [veiculos] = await conn.query(cmdVeiculos);
+
+        res.render('agendamentos/editar.ejs', {
+            dado: rows[0],
+            veiculos,
+            usuario: req.session.usuario
+        });
+    } catch (err) {
+        console.error('ERRO AO CARREGAR EDIÇÃO DE AGENDAMENTO:', err);
+        res.redirect('/agendamento/lista');
     }
-
-    const [veiculos] = await conn.query(
-        `SELECT v.*, c.nome AS nome_cliente
-         FROM veiculo v
-         INNER JOIN cliente c ON v.id_cliente = c.id_cliente
-         ORDER BY v.placa`
-    );
-
-    res.render('agendamentos/editar.ejs', { dado: rows[0], veiculos, usuario: req.session.usuario });
 });
 
 APP.post('/agendamento/editar', verificarLogin, async (req, res) => {
-    const { id, id_veiculo, data_agendamento, servico } = req.body;
-    const cmd = 'UPDATE agendamento SET id_veiculo = ?, data_agendamento = ?, servico = ? WHERE id_agendamento = ?';
-    await conn.query(cmd, [id_veiculo, data_agendamento, servico, id]);
-    res.redirect('/agendamento/lista');
+    try {
+        const { id, data, hora, id_veiculo, servico } = req.body;
+
+        if (!data || !hora || !id_veiculo || !servico?.trim()) {
+            return res.status(400).send('Todos os campos do agendamento são obrigatórios.');
+        }
+
+        const data_agendamento = `${data} ${hora}`;
+        const cmd = 'UPDATE agendamento SET id_veiculo = ?, data_agendamento = ?, servico = ? WHERE id_agendamento = ?';
+        await conn.query(cmd, [id_veiculo, data_agendamento, servico.trim(), id]);
+        res.redirect('/agendamento/lista');
+    } catch (err) {
+        console.error('ERRO AO ATUALIZAR AGENDAMENTO:', err);
+        res.status(500).send('Erro ao atualizar agendamento.');
+    }
 });
 
+// APAGAR AGENDAMENTO
 APP.get('/agendamento/apagar/:id', verificarLogin, async (req, res) => {
-    const id = req.params.id;
-    const [rows] = await conn.query(
-        `SELECT a.*, v.placa, v.marca, v.modelo
-         FROM agendamento a
-         INNER JOIN veiculo v ON a.id_veiculo = v.id_veiculo
-         WHERE a.id_agendamento = ?`,
-        [id]
-    );
-    if (rows.length === 0) {
-        return res.redirect('/agendamento/lista');
+    try {
+        const id = req.params.id;
+        const cmd = `
+            SELECT 
+                agendamento.id_agendamento,
+                DATE_FORMAT(agendamento.data_agendamento, '%d/%m/%Y') AS data,
+                DATE_FORMAT(agendamento.data_agendamento, '%H:%i') AS hora,
+                agendamento.servico,
+                veiculos.modelo AS veiculo_modelo,
+                veiculos.placa AS veiculo_placa,
+                cliente.nome AS cliente_nome
+            FROM agendamento
+            LEFT JOIN veiculos ON agendamento.id_veiculo = veiculos.id_veiculo
+            LEFT JOIN cliente ON veiculos.id_cliente = cliente.id_cliente
+            WHERE agendamento.id_agendamento = ?
+        `;
+        const [rows] = await conn.query(cmd, [id]);
+
+        if (rows.length === 0) {
+            return res.redirect('/agendamento/lista');
+        }
+
+        res.render('agendamentos/apagar.ejs', {
+            dado: rows[0],
+            usuario: req.session.usuario
+        });
+    } catch (err) {
+        console.error('ERRO AO CARREGAR EXCLUSÃO DE AGENDAMENTO:', err);
+        res.redirect('/agendamento/lista');
     }
-    res.render('agendamentos/apagar.ejs', { dado: rows[0], usuario: req.session.usuario });
 });
 
 APP.post('/agendamento/apagar', verificarLogin, async (req, res) => {
-    const { id } = req.body;
-    await conn.query('DELETE FROM agendamento WHERE id_agendamento = ?', [id]);
-    res.redirect('/agendamento/lista');
+    try {
+        const { id } = req.body;
+        await conn.query('DELETE FROM agendamento WHERE id_agendamento = ?', [id]);
+        res.redirect('/agendamento/lista');
+    } catch (err) {
+        console.error('ERRO AO APAGAR AGENDAMENTO:', err);
+        res.status(500).send('Erro ao apagar agendamento.');
+    }
 });
 //=======================================
 //INICIALIZAÇÃO DO SERVIDOR

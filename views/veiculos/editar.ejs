@@ -19,32 +19,29 @@
             <form action="/veiculo/editar" method="POST">
                 <input type="hidden" name="id" value="<%= dado.id_veiculo %>">
 
-                <label for="id_cliente">Cliente (Proprietário):</label>
-                <select id="id_cliente" name="id_cliente" required>
-                    <% for (let cliente of clientes) { %>
+                <label for="modelo">Modelo</label>
+                <input type="text" name="modelo" id="modelo" required value="<%= dado.modelo %>">
+
+                <label for="ano">Ano</label>
+                <input type="number" name="ano" id="ano" min="1900" max="2030" required value="<%= dado.ano %>">
+
+                <label for="placa">Placa</label>
+                <input type="text" name="placa" id="placa" maxlength="10" required value="<%= dado.placa %>">
+
+                <label for="id_cliente">Cliente (Proprietário)</label>
+                <select name="id_cliente" id="id_cliente" required>
+                    <option value="">Selecione um cliente</option>
+                    <% clientes.forEach(cliente => { %>
                         <option value="<%= cliente.id_cliente %>" <%= cliente.id_cliente === dado.id_cliente ? 'selected' : '' %>>
-                            <%= cliente.nome %> (<%= cliente.cpf %>)
+                            <%= cliente.nome %>
                         </option>
-                    <% } %>
+                    <% }) %>
                 </select>
-
-                <label for="placa">Placa:</label>
-                <input type="text" id="placa" name="placa" maxlength="10" required value="<%= dado.placa %>">
-
-                <label for="marca">Marca:</label>
-                <input type="text" id="marca" name="marca" maxlength="50" required value="<%= dado.marca %>">
-
-                <label for="modelo">Modelo:</label>
-                <input type="text" id="modelo" name="modelo" maxlength="50" required value="<%= dado.modelo %>">
-
-                <label for="ano">Ano:</label>
-                <input type="number" id="ano" name="ano" min="1901" max="2155" required value="<%= dado.ano %>">
 
                 <button type="submit">Salvar Alterações</button>
             </form>
         </div>
     </main>
-
     <%- include('../partials/rodape') %>
 </body>
 </html>

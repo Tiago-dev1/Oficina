@@ -8,42 +8,45 @@
 </head>
 <body class="pagina-interna">
     <%- include('../partials/topo', { paginaAtiva: 'veiculos' }) %>
-
     <main class="container">
         <div class="cabecalho-lista">
             <h2>Cadastrar Novo Veículo</h2>
             <a href="/veiculo/lista" class="btn-voltar">Voltar à Lista</a>
         </div>
-
         <div class="form-card">
             <form action="/veiculo/criar" method="POST">
-                <label for="id_cliente">Cliente (Proprietário):</label>
-                <select id="id_cliente" name="id_cliente" required>
-                    <option value="">Selecione um cliente...</option>
-                    <% for (let cliente of clientes) { %>
-                        <option value="<%= cliente.id_cliente %>">
-                            <%= cliente.nome %> (<%= cliente.cpf %>)
-                        </option>
-                    <% } %>
-                </select>
-
-                <label for="placa">Placa:</label>
-                <input type="text" id="placa" name="placa" maxlength="10" required placeholder="Ex: ABC-1234 ou ABC1D23">
-
                 <label for="marca">Marca:</label>
-                <input type="text" id="marca" name="marca" maxlength="50" required placeholder="Ex: Volkswagen, Fiat, Honda">
+                <input type="text" id="marca" name="marca"
+                required placeholder="Digite a marca do veículo (Ex: Honda)">
 
                 <label for="modelo">Modelo:</label>
-                <input type="text" id="modelo" name="modelo" maxlength="50" required placeholder="Ex: Gol, Civic, Uno">
+                <input type="text" id="modelo" name="modelo"
+                required placeholder="Digite o modelo do veículo (Ex: Civic)">
 
                 <label for="ano">Ano:</label>
-                <input type="number" id="ano" name="ano" min="1901" max="2155" required placeholder="Ex: 2022">
+                <input type="number" id="ano" name="ano" min="1901" max="2155"
+                required placeholder="Digite o ano do veículo">
+
+                <label for="cor">Cor:</label>
+                <input type="text" id="cor" name="cor"
+                required placeholder="Digite a cor do veículo">
+
+                <label for="placa">Placa (sem hífen):</label>
+                <input type="text" id="placa" name="placa" maxlength="7"
+                required placeholder="Ex: ABC1D23">
+
+                <label for="id_cliente">Cliente (Proprietário):</label>
+                <select id="id_cliente" name="id_cliente" required>
+                    <option value="">Selecione um cliente</option>
+                    <% clientes.forEach(cliente => { %>
+                        <option value="<%= cliente.id_cliente %>"><%= cliente.nome %></option>
+                    <% }) %>
+                </select>
 
                 <button type="submit" class="btn-salvar">Salvar</button>
             </form>
         </div>
     </main>
-
     <%- include('../partials/rodape') %>
 </body>
 </html>

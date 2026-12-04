@@ -8,43 +8,38 @@
 </head>
 <body class="pagina-interna">
     <%- include('../partials/topo', { paginaAtiva: 'agendamentos' }) %>
-
-    <%
-        const dt = new Date(dado.data_agendamento);
-        const pad = n => String(n).padStart(2, '0');
-        const dataFormatada = `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
-    %>
-
     <main class="container">
         <div class="cabecalho-lista">
             <h2>Editar Agendamento</h2>
-            <a href="/agendamento/lista" class="btn-limpar">Voltar</a>
+            <a href="/agendamento/lista" class="btn-voltar">Voltar à Lista</a>
         </div>
-
         <div class="form-card">
             <form action="/agendamento/editar" method="POST">
                 <input type="hidden" name="id" value="<%= dado.id_agendamento %>">
 
-                <label for="id_veiculo">Veículo:</label>
+                <label for="data">Data:</label>
+                <input type="date" id="data" name="data" value="<%= dado.data %>" required>
+
+                <label for="hora">Hora:</label>
+                <input type="time" id="hora" name="hora" value="<%= dado.hora %>" required>
+
+                <label for="id_veiculo">Veículo (Cliente):</label>
                 <select id="id_veiculo" name="id_veiculo" required>
-                    <% for (let veiculo of veiculos) { %>
+                    <option value="">Selecione um veículo</option>
+                    <% veiculos.forEach(veiculo => { %>
                         <option value="<%= veiculo.id_veiculo %>" <%= veiculo.id_veiculo === dado.id_veiculo ? 'selected' : '' %>>
-                            <%= veiculo.placa %> - <%= veiculo.marca %> <%= veiculo.modelo %> (<%= veiculo.nome_cliente %>)
+                            <%= veiculo.modelo %> - <%= veiculo.placa %> (<%= veiculo.cliente_nome || 'Sem cliente' %>)
                         </option>
-                    <% } %>
+                    <% }) %>
                 </select>
 
-                <label for="data_agendamento">Data e Hora:</label>
-                <input type="datetime-local" id="data_agendamento" name="data_agendamento" required value="<%= dataFormatada %>">
-
                 <label for="servico">Serviço:</label>
-                <input type="text" id="servico" name="servico" maxlength="255" required value="<%= dado.servico %>">
+                <input type="text" id="servico" name="servico" value="<%= dado.servico %>" required>
 
-                <button type="submit">Salvar Alterações</button>
+                <button type="submit" class="btn-salvar">Salvar Alterações</button>
             </form>
         </div>
     </main>
-
     <%- include('../partials/rodape') %>
 </body>
 </html>
